@@ -113,7 +113,7 @@ The commit history deliberately records wrong assumptions and reversals as well 
 - Public since **August 6, 2026**.
 - Reached **181 GitHub stars in its first 24 days**.
 - Actively maintained from real user feedback.
-- Current userscript series: **v1.53**.
+- Current userscript series: **v1.54**.
 - Licensed under **AGPL-3.0**.
 
 The repository is still young and the target site's APIs are not under this project's control. Breakage after site updates is possible; reports that include the visible error and the affected workflow are especially useful.

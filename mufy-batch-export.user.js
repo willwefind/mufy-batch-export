@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Mufy 批量导出聊天记录
 // @namespace    https://github.com/willwefind/mufy-batch-export
-// @version      1.53.0
+// @version      1.54.0
 // @description  一键把某个角色（或多个角色）的所有存档对话批量导出：打包成 ZIP、合并成一份 Markdown，或直接做成 EPUB 电子书；也能把整个「人设面具」库、和你自己创建的角色卡导出来；还能给全部角色做一次「体检」，一次性查出哪些卡没了、哪些记录空了
 // @author       Ciel
 // @license      AGPL-3.0-only
@@ -38,7 +38,7 @@
   //    用户装好了新版，面板却还写着旧版号，于是所有人（包括我）都以为"更新没生效"，
   //    去查缓存、查装了两份、查扩展缓存，全查错了方向。**用户看到的版本号才是他的事实。**
   //    现在只留这一处，并且 make-public.py 会校验它和 @version 一致，不一致直接构建失败。
-  const VERSION = '1.53.0';
+  const VERSION = '1.54.0';
 
   // ---------- 基础工具 ----------
   const ORIGIN = location.origin;
@@ -2082,11 +2082,20 @@
     const from = offset || 0;
     if (limit) list = list.slice(from, from + limit);
     else if (from) list = list.slice(from);
-    report(
-      limit || from
-        ? `【${name}】共 ${archives.length} 条存档 / ${totalSessions} 段 → 本批抓第 ${from + 1}–${from + list.length} 段`
-        : `【${name}】共 ${archives.length} 条存档 → ${list.length} 个对话待抓取`
-    );
+    // 🔴 v1.54：「每包最多 20 段」常被读成「20 轮」。总段数装得进一个包时，
+    //    别再写「本批抓第 1–1 段」—— 那句话让人以为后面还有第二批（2026-12-05 用户反馈）。
+    if (limit && !from && totalSessions <= limit) {
+      report(`【${name}】共 ${archives.length} 条存档 / ${totalSessions} 段 → 一个包就装得下，` +
+             `这就是全部，不会有第二个包。`);
+      report('  （「每包最多多少段」数的是「段」——一个存档或正在聊的那一场算一段，不是「轮」。' +
+             '一段聊得再长也只算 1 段，想把一段切成几个文件请用范围里的「🚑 拆开导」。）');
+    } else {
+      report(
+        limit || from
+          ? `【${name}】共 ${archives.length} 条存档 / ${totalSessions} 段 → 本批抓第 ${from + 1}–${from + list.length} 段`
+          : `【${name}】共 ${archives.length} 条存档 → ${list.length} 个对话待抓取`
+      );
+    }
 
     const sessions = [];
     let i = 0;
@@ -2118,8 +2127,15 @@
       //    这一行是为了**结束来回**：用户自己就能判断「是不是缺了前面」，
       //    不用再导第二遍、也不用回来问我们。同样的话会写进 00_目录.md。
       if (r.dialogs.length >= 500) {
+        // v1.54：对得上就明说「一条不少」—— 光摆两个数字，用户还是会怀疑前面缺了
+        const whole = !r.incomplete && r.expected != null && r.dialogs.length >= r.expected;
         report(`  🔎 长段体检：接口说 ${r.expected == null ? '?' : r.expected} 条，实际取到 ` +
-               `${r.dialogs.length} 条，最早一条 ${r.earliest || '未知'}。`);
+               `${r.dialogs.length} 条，最早一条 ${r.earliest || '未知'}。` +
+               (whole ? '✅ 一条不少，从这一段的第一条开始都在。' : ''));
+        if (whole) {
+          report('     文件打开后只看到前面一截？多半是手机自带的查看器打不开这么大的文件，' +
+                 '换 README 里的阅读器打开、翻到最后核对。');
+        }
       }
       if (r.incomplete) {
         opts.incompleteCount = (opts.incompleteCount || 0) + 1;
@@ -3250,6 +3266,8 @@ ${ncxpts.join('\n')}
       </label>
       <div id="mufyx-chunktip" style="display:none;font-size:11.5px;color:#a79ecb;margin:2px 0 0">
         对话特别多的角色（上百段）在手机上、甚至电脑上都可能因为内存不够而失败。
+        🔑 数的是<b>「段」不是「轮」</b>：一个存档、或正在聊的那一场算 1 段，聊得再长也是 1 段。
+        只有 1 段的角色填多少都只出一个包；想把<b>一段</b>切成几个文件，用范围里的「🚑 拆开导」。<br>
         填个 <b>20</b> 试试：脚本会**一批一批地抓、抓完就放掉**，内存峰值只跟一批有关。<br>
         代价是同一个角色会出好几个包（文件名带「第几到第几段」）。
       </div>
@@ -3559,6 +3577,10 @@ ${ncxpts.join('\n')}
     };
     const scope = $('mufyx-scope').value;
     opts.liveOnly = scope === 'live';   // 只导「正在聊的这一段」
+    // 🔴 v1.54：输入框灰了不等于值没了 —— 以前选「只要正在聊的这一段」时，框里残留的 20
+    //    照样生效，日志写「本批抓第 1–1 段」、文件名带「第1-1段」，
+    //    用户就一直等「第二包」（2026-12-05 用户反馈）。单段 / 救援用不上分包，这里直接归零。
+    if (scope === 'live' || scope === 'rescue') opts.chunk = 0;
 
     goBtn.disabled = true;
     lines.length = 0;
@@ -4196,7 +4218,11 @@ ${ncxpts.join('\n')}
                 // from/to 是「槽位范围」，只用来给文件名贴标签；
                 // seqBase 是「已经导出了多少段」，用来给段号连续编号 ——
                 // 空段会被过滤掉，用槽位当段号会错位，跟不分批时也对不上。
-                pack.batch = { from: from + 1, to: Math.min(from + opts.chunk, total), total, seqBase: done };
+                // v1.54：一批就装完（总段数 ≤ 每包段数）时不贴「第1-1段」标签 ——
+                //    那个标签会让人以为后面还有包。产物和不分包时一模一样（seqBase 本来就是 0）。
+                if (total > opts.chunk) {
+                  pack.batch = { from: from + 1, to: Math.min(from + opts.chunk, total), total, seqBase: done };
+                }
                 await emit(pack, opts, ts, report);
                 done += pack.sessions.length;
                 msgs += pack.sessions.reduce((n, s) => n + s.messageCount, 0);
@@ -4216,7 +4242,9 @@ ${ncxpts.join('\n')}
               }
             }
             else {
-              report(`✅ [${seq}/${totalIds}] 【${name}】已导出 ${done} 段对话 / ${msgs} 条消息（分 ${Math.ceil(total / opts.chunk)} 批）`);
+              const nb = Math.ceil(total / opts.chunk);
+              report(`✅ [${seq}/${totalIds}] 【${name}】已导出 ${done} 段对话 / ${msgs} 条消息` +
+                (nb > 1 ? `（分 ${nb} 批）` : '（一共就这些段，一个包装完了）'));
               okCount += 1;
             }
           } else {
