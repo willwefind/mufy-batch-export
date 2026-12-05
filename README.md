@@ -6,6 +6,8 @@ An open-source, privacy-conscious toolkit for **exporting, preserving, reading, 
 
 It started as a userscript for batch-exporting conversations and has grown into a practical archive toolkit: Markdown/JSON backups, EPUB books, SillyTavern-compatible JSONL, persona and character-card export, archive recovery tools, and a local reader.
 
+> **v1.54 — "packs of N sessions" now says plainly when one pack is everything.** The chunk size counts *sessions* (an archive, or the chat you are in), not turns, so a character with a single long session always yields one pack. The log now says so instead of "batch 1–1", stops adding the misleading `_第1-1段` filename tag, ignores a leftover chunk value in "current session only" mode, and prints "✅ nothing missing" when the long-session check adds up. To split *one* huge session into several files, use the 🚑 split mode.
+
 > **v1.53 — archived sessions are now restored automatically.** Mufy now clears a session's messages as soon as it is saved as an archive, so older versions of this script could only recover the single exchange stored with the archive. v1.53 presses Mufy's own **Load** action for you to restore the full text, then switches each character's current chat back afterwards. Details (Chinese): [full guide, FAQ](README.zh-CN.full.md#常见问题).
 
 > **Unofficial project.** This repository is not affiliated with Mufy. It reads data available to your own logged-in account through the same web APIs used by the site. Site-side API changes may break the tool.
